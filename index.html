@@ -1,0 +1,1131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EconLab — Interactive Supply &amp; Demand Explorer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Smooth spring transitions when snapping or clicking presets */
+    .curve-transition {
+      transition: all 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .no-transition {
+      transition: none !important;
+    }
+
+    /* Subtle pulse on grab handles to invite direct manipulation */
+    @keyframes handlePulse {
+      0%, 100% { transform: scale(1); opacity: 0.32; }
+      50% { transform: scale(1.25); opacity: 0.12; }
+    }
+    .handle-pulse {
+      transform-box: fill-box;
+      transform-origin: center;
+      animation: handlePulse 2.2s infinite ease-in-out;
+    }
+
+    /* Interactive curve pointer states */
+    .draggable-curve {
+      cursor: grab;
+      touch-action: none;
+    }
+    .draggable-curve:active,
+    .is-dragging {
+      cursor: grabbing !important;
+    }
+    .draggable-curve:focus-visible {
+      outline: none;
+    }
+
+    /* Custom range sliders */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 8px;
+      border-radius: 9999px;
+      background: #e2e8f0;
+      outline: none;
+    }
+    input[type="range"].demand-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #2563eb;
+      cursor: pointer;
+      border: 3px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(37, 99, 235, 0.35);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"].demand-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+    input[type="range"].supply-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background: #059669;
+      cursor: pointer;
+      border: 3px solid #ffffff;
+      box-shadow: 0 2px 6px rgba(5, 150, 105, 0.35);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"].supply-slider::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+
+    @keyframes modalFade {
+      from { opacity: 0; transform: translateY(8px) scale(0.99); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .modal-enter {
+      animation: modalFade 0.25s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="bg-[#f8fafc] text-slate-900 font-sans antialiased min-h-screen flex flex-col selection:bg-blue-100 selection:text-blue-900">
+
+  <!-- Top Navigation Header -->
+  <header class="bg-white border-b border-slate-200/90 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
+      <!-- Brand Identity -->
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-slate-900 text-white flex items-center justify-center shadow-xs shrink-0">
+          <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 19L20 5M4 5l16 14" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-slate-900">EconLab</h1>
+            <span class="px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider bg-blue-50 text-blue-700 rounded-md border border-blue-200/70">
+              Curve Explorer
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 hidden sm:block">Interactive Supply &amp; Demand Shift Sandbox</p>
+        </div>
+      </div>
+
+      <!-- Header Actions -->
+      <div class="flex items-center gap-2.5">
+        <button type="button" onclick="resetExplorer()" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200/80 transition cursor-pointer">
+          <svg class="w-4 h-4 text-slate-500" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+          </svg>
+          <span>Reset</span>
+        </button>
+
+        <button type="button" onclick="toggleDeterminantsModal(true)" class="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-semibold bg-slate-900 hover:bg-slate-800 text-white shadow-xs transition cursor-pointer">
+          <svg class="w-4 h-4 text-blue-300" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+          </svg>
+          <span>TRIBES &amp; ROTTEN Guide</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Two-Column Explorer Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- LEFT COLUMN (7 Cols): Interactive SVG Supply & Demand Canvas -->
+      <section class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/90 shadow-xs p-4 sm:p-6 flex flex-col">
+        
+        <!-- Card Top Bar & Legend -->
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+          <div>
+            <h2 class="text-base sm:text-lg font-extrabold text-slate-900">Market Equilibrium Canvas</h2>
+            <p class="text-xs text-slate-500">Drag either curve horizontally or use the control panel</p>
+          </div>
+
+          <!-- Curve Legend -->
+          <div class="flex flex-wrap items-center gap-2 text-xs font-semibold">
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600">
+              <span class="w-3.5 h-0.5 border-t-2 border-dashed border-slate-400 inline-block"></span>
+              Baseline ($S_1, D_1$)
+            </span>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-100">
+              <span class="w-3.5 h-0.5 bg-[#2563eb] inline-block"></span>
+              Demand ($D$)
+            </span>
+            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-100">
+              <span class="w-3.5 h-0.5 bg-[#059669] inline-block"></span>
+              Supply ($S$)
+            </span>
+          </div>
+        </div>
+
+        <!-- Drag Hint & Live Interaction Status Pill -->
+        <div class="mt-3 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2 text-xs text-slate-600">
+          <div class="flex items-center gap-2">
+            <span class="w-5 h-5 rounded-md bg-blue-600 text-white inline-flex items-center justify-center font-bold shrink-0">↔</span>
+            <span>Click or touch and drag <strong class="text-blue-700">Demand ($D$)</strong> or <strong class="text-emerald-700">Supply ($S$)</strong> left/right directly on the chart.</span>
+          </div>
+          <span id="drag-status-pill" class="hidden sm:inline-block font-mono text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-white text-slate-600 border border-slate-200 shrink-0">
+            Ready to Drag
+          </span>
+        </div>
+
+        <!-- Responsive SVG Coordinate Plane -->
+        <div class="relative w-full my-3.5 bg-slate-50/50 rounded-2xl border border-slate-200/70 p-2 sm:p-3">
+          <svg id="econ-svg" viewBox="0 0 600 465" class="w-full h-auto max-h-[455px] select-none overflow-visible" role="img" aria-label="Interactive Supply and Demand Curve Graph">
+            <defs>
+              <!-- Axis Arrowhead -->
+              <marker id="axis-arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#334155" />
+              </marker>
+              <!-- Demand Shift Arrowhead (#2563eb) -->
+              <marker id="demand-arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#2563eb" />
+              </marker>
+              <!-- Supply Shift Arrowhead (#059669) -->
+              <marker id="supply-arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="#059669" />
+              </marker>
+            </defs>
+
+            <!-- Background Coordinate Grid -->
+            <g id="svg-grid" stroke="#e2e8f0" stroke-width="1" stroke-dasharray="3 3"></g>
+
+            <!-- Price (Y) & Quantity (X) Axes -->
+            <g id="svg-axes">
+              <!-- Y-Axis: Price (P) -->
+              <line x1="82" y1="395" x2="82" y2="34" stroke="#334155" stroke-width="2.5" marker-end="url(#axis-arrow)" />
+              <text x="56" y="32" font-size="14" font-weight="800" fill="#0f172a" text-anchor="middle">Price</text>
+              <text x="56" y="48" font-size="12" font-weight="600" fill="#64748b" text-anchor="middle">(P)</text>
+
+              <!-- X-Axis: Quantity (Q) -->
+              <line x1="76" y1="390" x2="558" y2="390" stroke="#334155" stroke-width="2.5" marker-end="url(#axis-arrow)" />
+              <text x="558" y="416" font-size="14" font-weight="800" fill="#0f172a" text-anchor="end">Quantity (Q)</text>
+
+              <!-- Origin -->
+              <text x="70" y="408" font-size="12" font-weight="600" fill="#64748b" text-anchor="end">0</text>
+            </g>
+
+            <!-- Initial Equilibrium Drop Lines (E1 -> P1, Q1) -->
+            <g id="svg-e1-guides">
+              <line x1="82" y1="215" x2="315" y2="215" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="5 5" />
+              <line x1="315" y1="215" x2="315" y2="390" stroke="#94a3b8" stroke-width="1.6" stroke-dasharray="5 5" />
+              <text x="72" y="220" font-size="14" font-weight="700" fill="#64748b" text-anchor="end">P₁</text>
+              <text x="315" y="410" font-size="14" font-weight="700" fill="#64748b" text-anchor="middle">Q₁</text>
+            </g>
+
+            <!-- New Equilibrium Drop Lines & Axis Delta Badges (E2 -> P2, Q2) -->
+            <g id="svg-e2-guides" opacity="0" class="curve-transition">
+              <line id="guide-p2" x1="82" y1="215" x2="315" y2="215" stroke="#e11d48" stroke-width="2" stroke-dasharray="5 4" />
+              <line id="guide-q2" x1="315" y1="215" x2="315" y2="390" stroke="#e11d48" stroke-width="2" stroke-dasharray="5 4" />
+
+              <!-- P2 Axis Pill -->
+              <rect id="badge-p2" x="28" y="203" width="44" height="22" rx="6" fill="#ffe4e6" stroke="#fda4af" stroke-width="1.2" />
+              <text id="label-p2" x="50" y="218" font-size="12" font-weight="800" fill="#be123c" text-anchor="middle">P₂</text>
+
+              <!-- Q2 Axis Pill -->
+              <rect id="badge-q2" x="293" y="397" width="44" height="22" rx="6" fill="#ffe4e6" stroke="#fda4af" stroke-width="1.2" />
+              <text id="label-q2" x="315" y="412" font-size="12" font-weight="800" fill="#be123c" text-anchor="middle">Q₂</text>
+            </g>
+
+            <!-- Reference Ghost Curves (S1 & D1) -->
+            <g id="svg-ghost-curves" pointer-events="none">
+              <!-- Baseline Supply S1 -->
+              <line x1="150" y1="380" x2="480" y2="50" stroke="#94a3b8" stroke-width="2.2" stroke-dasharray="6 5" stroke-linecap="round" />
+              <text x="487" y="48" font-size="14" font-weight="700" fill="#64748b">S₁</text>
+
+              <!-- Baseline Demand D1 -->
+              <line x1="150" y1="50" x2="480" y2="380" stroke="#94a3b8" stroke-width="2.2" stroke-dasharray="6 5" stroke-linecap="round" />
+              <text x="487" y="384" font-size="14" font-weight="700" fill="#64748b">D₁</text>
+            </g>
+
+            <!-- Horizontal Directional Shift Arrows -->
+            <g id="svg-shift-arrows" pointer-events="none">
+              <line id="arrow-d-shift" x1="250" y1="145" x2="290" y2="145" stroke="#2563eb" stroke-width="2.5" marker-end="url(#demand-arrow)" opacity="0" class="curve-transition" />
+              <line id="arrow-s-shift" x1="380" y1="145" x2="420" y2="145" stroke="#059669" stroke-width="2.5" marker-end="url(#supply-arrow)" opacity="0" class="curve-transition" />
+            </g>
+
+            <!-- Interactive Draggable Supply Curve Group (Emerald Green #059669) -->
+            <g id="drag-group-supply" class="draggable-curve" data-curve="supply" role="slider" aria-label="Draggable Supply Curve" aria-valuemin="-2" aria-valuemax="2" aria-valuenow="0" tabindex="0">
+              <!-- Wide transparent pointer hit target for easy grabbing -->
+              <line id="hit-s2" x1="150" y1="380" x2="480" y2="50" stroke="transparent" stroke-width="34" stroke-linecap="round" />
+              <!-- Active Supply Curve -->
+              <line id="curve-s2" x1="150" y1="380" x2="480" y2="50" stroke="#059669" stroke-width="3.8" stroke-linecap="round" class="curve-transition" />
+              <!-- Dynamic Label (S1 or S2) -->
+              <text id="label-s2" x="487" y="48" font-size="15" font-weight="800" fill="#047857" opacity="0" class="curve-transition">S₂</text>
+              <!-- Circular Grab Handle Pill -->
+              <g id="handle-supply" class="curve-transition">
+                <circle id="handle-s-pulse" cx="425" cy="105" r="18" fill="#10b981" class="handle-pulse" />
+                <circle id="handle-s-bg" cx="425" cy="105" r="14.5" fill="#059669" stroke="#ffffff" stroke-width="2.5" />
+                <text id="handle-s-icon" x="425" y="109" font-size="11" font-weight="800" fill="#ffffff" text-anchor="middle">↔ S</text>
+              </g>
+            </g>
+
+            <!-- Interactive Draggable Demand Curve Group (Royal Blue #2563eb) -->
+            <g id="drag-group-demand" class="draggable-curve" data-curve="demand" role="slider" aria-label="Draggable Demand Curve" aria-valuemin="-2" aria-valuemax="2" aria-valuenow="0" tabindex="0">
+              <!-- Wide transparent pointer hit target for easy grabbing -->
+              <line id="hit-d2" x1="150" y1="50" x2="480" y2="380" stroke="transparent" stroke-width="34" stroke-linecap="round" />
+              <!-- Active Demand Curve -->
+              <line id="curve-d2" x1="150" y1="50" x2="480" y2="380" stroke="#2563eb" stroke-width="3.8" stroke-linecap="round" class="curve-transition" />
+              <!-- Dynamic Label (D1 or D2) -->
+              <text id="label-d2" x="487" y="384" font-size="15" font-weight="800" fill="#1d4ed8" opacity="0" class="curve-transition">D₂</text>
+              <!-- Circular Grab Handle Pill -->
+              <g id="handle-demand" class="curve-transition">
+                <circle id="handle-d-pulse" cx="205" cy="105" r="18" fill="#3b82f6" class="handle-pulse" />
+                <circle id="handle-d-bg" cx="205" cy="105" r="14.5" fill="#2563eb" stroke="#ffffff" stroke-width="2.5" />
+                <text id="handle-d-icon" x="205" y="109" font-size="11" font-weight="800" fill="#ffffff" text-anchor="middle">↔ D</text>
+              </g>
+            </g>
+
+            <!-- Equilibrium Points E1 & E2 -->
+            <g id="svg-equilibrium-points" pointer-events="none">
+              <!-- Initial E1 -->
+              <circle cx="315" cy="215" r="6" fill="#475569" stroke="#ffffff" stroke-width="2" />
+              <text x="315" y="198" font-size="13" font-weight="800" fill="#334155" text-anchor="middle">E₁</text>
+
+              <!-- Shifted E2 -->
+              <g id="group-e2" opacity="0" class="curve-transition">
+                <circle id="point-e2" cx="315" cy="215" r="7.5" fill="#e11d48" stroke="#ffffff" stroke-width="2.5" />
+                <rect id="bg-text-e2" x="301" y="182" width="28" height="20" rx="5" fill="#e11d48" />
+                <text id="text-e2" x="315" y="196" font-size="12" font-weight="800" fill="#ffffff" text-anchor="middle">E₂</text>
+              </g>
+            </g>
+          </svg>
+        </div>
+
+        <!-- Live Axis & Curve Delta Readout Strip -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
+          <div class="bg-blue-50/60 rounded-xl p-3 border border-blue-100">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-blue-800/70 block">Demand ($D$)</span>
+            <span id="readout-demand" class="text-xs sm:text-sm font-extrabold text-slate-800 mt-0.5 block">No Shift ($D_1$)</span>
+          </div>
+          <div class="bg-emerald-50/60 rounded-xl p-3 border border-emerald-100">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-800/70 block">Supply ($S$)</span>
+            <span id="readout-supply" class="text-xs sm:text-sm font-extrabold text-slate-800 mt-0.5 block">No Shift ($S_1$)</span>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/80">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">Equilibrium Price ($P$)</span>
+            <span id="readout-price" class="text-xs sm:text-sm font-extrabold text-slate-700 mt-0.5 block">— Unchanged</span>
+          </div>
+          <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/80">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">Equilibrium Qty ($Q$)</span>
+            <span id="readout-qty" class="text-xs sm:text-sm font-extrabold text-slate-700 mt-0.5 block">— Unchanged</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT COLUMN (5 Cols): Synchronized Sliders, Presets & Live Market Analysis -->
+      <section class="lg:col-span-5 flex flex-col gap-5">
+
+        <!-- Control Panel Card -->
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 sm:p-6 space-y-5">
+          <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+            <div>
+              <h2 class="text-base font-extrabold text-slate-900">Curve Shift Controls</h2>
+              <p class="text-xs text-slate-500">Synchronized with graph drag handles</p>
+            </div>
+            <button type="button" onclick="resetExplorer()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">
+              Reset ($E_1$)
+            </button>
+          </div>
+
+          <!-- Demand Shift Control Box -->
+          <div class="bg-blue-50/60 rounded-2xl p-4 border border-blue-100 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <label for="slider-demand" class="text-sm font-extrabold text-blue-950">Demand Shift ($\Delta D$)</label>
+              <span id="badge-demand-step" class="px-2.5 py-0.5 rounded-md bg-white text-blue-700 font-mono text-xs font-bold border border-blue-200/80">
+                0 (Baseline)
+              </span>
+            </div>
+
+            <div class="flex items-center gap-3">
+              <button type="button" onclick="stepShift('demand', -1)" aria-label="Decrease Demand" class="w-9 h-9 rounded-xl bg-white hover:bg-blue-600 hover:text-white text-blue-700 border border-blue-200 font-extrabold text-base flex items-center justify-center shadow-2xs transition cursor-pointer shrink-0">
+                −
+              </button>
+              <input id="slider-demand" type="range" min="-2" max="2" step="1" value="0" oninput="onSliderInput()" class="w-full demand-slider cursor-pointer" />
+              <button type="button" onclick="stepShift('demand', 1)" aria-label="Increase Demand" class="w-9 h-9 rounded-xl bg-white hover:bg-blue-600 hover:text-white text-blue-700 border border-blue-200 font-extrabold text-base flex items-center justify-center shadow-2xs transition cursor-pointer shrink-0">
+                +
+              </button>
+            </div>
+
+            <div class="flex justify-between text-[11px] font-semibold text-blue-800/70 px-1">
+              <span>−2 Large Left</span>
+              <span>−1 Left</span>
+              <span>0</span>
+              <span>+1 Right</span>
+              <span>+2 Large Right</span>
+            </div>
+          </div>
+
+          <!-- Supply Shift Control Box -->
+          <div class="bg-emerald-50/60 rounded-2xl p-4 border border-emerald-100 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <label for="slider-supply" class="text-sm font-extrabold text-emerald-950">Supply Shift ($\Delta S$)</label>
+              <span id="badge-supply-step" class="px-2.5 py-0.5 rounded-md bg-white text-emerald-700 font-mono text-xs font-bold border border-emerald-200/80">
+                0 (Baseline)
+              </span>
+            </div>
+
+            <div class="flex items-center gap-3">
+              <button type="button" onclick="stepShift('supply', -1)" aria-label="Decrease Supply" class="w-9 h-9 rounded-xl bg-white hover:bg-emerald-600 hover:text-white text-emerald-700 border border-emerald-200 font-extrabold text-base flex items-center justify-center shadow-2xs transition cursor-pointer shrink-0">
+                −
+              </button>
+              <input id="slider-supply" type="range" min="-2" max="2" step="1" value="0" oninput="onSliderInput()" class="w-full supply-slider cursor-pointer" />
+              <button type="button" onclick="stepShift('supply', 1)" aria-label="Increase Supply" class="w-9 h-9 rounded-xl bg-white hover:bg-emerald-600 hover:text-white text-emerald-700 border border-emerald-200 font-extrabold text-base flex items-center justify-center shadow-2xs transition cursor-pointer shrink-0">
+                +
+              </button>
+            </div>
+
+            <div class="flex justify-between text-[11px] font-semibold text-emerald-800/70 px-1">
+              <span>−2 Large Left</span>
+              <span>−1 Left</span>
+              <span>0</span>
+              <span>+1 Right</span>
+              <span>+2 Large Right</span>
+            </div>
+          </div>
+
+          <!-- Quick-Test Scenario Presets -->
+          <div class="space-y-2.5 pt-1">
+            <span class="text-xs font-extrabold uppercase tracking-wider text-slate-400 block">Quick-Test Presets</span>
+            <div class="grid grid-cols-2 gap-2">
+              <button type="button" onclick="applyPreset(1, 0)" class="p-2.5 rounded-xl border border-slate-200 hover:border-blue-400 bg-slate-50/70 hover:bg-blue-50/50 text-left transition cursor-pointer">
+                <div class="text-xs font-bold text-slate-900">Demand Increases (+1)</div>
+                <div class="text-[11px] font-mono text-blue-700 mt-0.5">D → Right &nbsp;|&nbsp; P↑, Q↑</div>
+              </button>
+
+              <button type="button" onclick="applyPreset(-1, 0)" class="p-2.5 rounded-xl border border-slate-200 hover:border-blue-400 bg-slate-50/70 hover:bg-blue-50/50 text-left transition cursor-pointer">
+                <div class="text-xs font-bold text-slate-900">Demand Decreases (−1)</div>
+                <div class="text-[11px] font-mono text-blue-700 mt-0.5">D ← Left &nbsp;|&nbsp; P↓, Q↓</div>
+              </button>
+
+              <button type="button" onclick="applyPreset(0, 1)" class="p-2.5 rounded-xl border border-slate-200 hover:border-emerald-400 bg-slate-50/70 hover:bg-emerald-50/50 text-left transition cursor-pointer">
+                <div class="text-xs font-bold text-slate-900">Supply Increases (+1)</div>
+                <div class="text-[11px] font-mono text-emerald-700 mt-0.5">S → Right &nbsp;|&nbsp; P↓, Q↑</div>
+              </button>
+
+              <button type="button" onclick="applyPreset(0, -1)" class="p-2.5 rounded-xl border border-slate-200 hover:border-emerald-400 bg-slate-50/70 hover:bg-emerald-50/50 text-left transition cursor-pointer">
+                <div class="text-xs font-bold text-slate-900">Supply Decreases (−1)</div>
+                <div class="text-[11px] font-mono text-emerald-700 mt-0.5">S ← Left &nbsp;|&nbsp; P↑, Q↓</div>
+              </button>
+
+              <button type="button" onclick="resetExplorer()" class="col-span-2 p-2.5 rounded-xl border border-slate-200 hover:border-slate-400 bg-white hover:bg-slate-100 flex items-center justify-between transition cursor-pointer">
+                <span class="text-xs font-bold text-slate-900">Reset Equilibrium</span>
+                <span class="text-[11px] font-mono text-slate-500">Return to E₁ (0, 0)</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Market Mechanism Analysis Card -->
+        <div class="bg-slate-900 text-white rounded-2xl p-5 sm:p-6 shadow-sm space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-extrabold uppercase tracking-wider text-blue-300">Live Market Mechanism</span>
+            <span id="mechanism-condition-pill" class="px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-white/10 text-slate-200">
+              Market Clearing (Qd = Qs)
+            </span>
+          </div>
+
+          <h3 id="analysis-title" class="text-base font-extrabold text-white leading-snug">
+            Initial Equilibrium at E₁ (P₁, Q₁)
+          </h3>
+
+          <p id="analysis-body" class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+            At price <strong class="text-white">P₁</strong>, the quantity consumers want to buy equals the quantity producers want to sell (<strong class="text-white">Q₁</strong>). Drag either curve on the graph or move the sliders to observe how a shortage or surplus drives the market to a new equilibrium <strong class="text-white">E₂</strong>.
+          </p>
+
+          <div id="analysis-example-box" class="hidden pt-2 border-t border-white/10 text-xs text-slate-300">
+            <span class="font-bold text-emerald-300">Real-World Trigger Example: </span>
+            <span id="analysis-example-text"></span>
+          </div>
+        </div>
+
+      </section>
+    </div>
+  </main>
+
+  <!-- TRIBES & ROTTEN Determinants Reference Modal -->
+  <div id="determinants-modal" class="hidden fixed inset-0 z-50 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="modal-heading">
+    <!-- Backdrop -->
+    <div onclick="toggleDeterminantsModal(false)" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs"></div>
+
+    <!-- Modal Card -->
+    <div class="flex min-h-full items-center justify-center p-4">
+      <div class="relative w-full max-w-4xl bg-white rounded-3xl shadow-2xl border border-slate-200 overflow-hidden modal-enter">
+        
+        <!-- Modal Header -->
+        <div class="bg-slate-900 text-white px-6 py-4 flex items-center justify-between gap-4">
+          <div>
+            <h3 id="modal-heading" class="text-lg font-extrabold tracking-tight">What Shifts the Curves? (TRIBES &amp; ROTTEN)</h3>
+            <p class="text-xs text-slate-300 mt-0.5">
+              <span class="text-amber-300 font-bold">Key Rule:</span> A change in the good’s <em>own price</em> causes movement <strong>along</strong> a stationary curve—only non-price determinants shift the entire curve!
+            </p>
+          </div>
+          <button type="button" onclick="toggleDeterminantsModal(false)" class="p-2 rounded-xl bg-white/10 hover:bg-white/20 text-white transition cursor-pointer" aria-label="Close reference guide">
+            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+            </svg>
+          </button>
+        </div>
+
+        <!-- Two-Column Determinants Content -->
+        <div class="p-6 grid grid-cols-1 md:grid-cols-2 gap-6 max-h-[75vh] overflow-y-auto">
+          
+          <!-- Demand Shifters: TRIBES -->
+          <div class="bg-blue-50/60 rounded-2xl p-5 border border-blue-100 space-y-3">
+            <div class="flex items-center justify-between border-b border-blue-200/70 pb-2.5">
+              <h4 class="text-base font-extrabold text-blue-950">Demand Shifters: <span class="text-blue-600">TRIBES</span></h4>
+              <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-blue-600 text-white">Curve D</span>
+            </div>
+            <ul class="space-y-2.5 text-xs sm:text-sm text-slate-700">
+              <li>
+                <strong class="text-blue-700 font-extrabold">T — Tastes &amp; Preferences:</strong> Viral trends, health studies, advertising, or seasonal changes (<span class="font-mono text-xs">D →</span> or <span class="font-mono text-xs">D ←</span>).
+              </li>
+              <li>
+                <strong class="text-blue-700 font-extrabold">R — Related Goods (Prices of):</strong>
+                <br/><span class="text-slate-600">• <em>Substitutes:</em> Price of Good A ↑ ⇒ Demand for Good B ↑ (<span class="font-mono text-xs">D →</span>).</span>
+                <br/><span class="text-slate-600">• <em>Complements:</em> Price of Good A ↑ ⇒ Demand for Good B ↓ (<span class="font-mono text-xs">D ←</span>).</span>
+              </li>
+              <li>
+                <strong class="text-blue-700 font-extrabold">I — Income of Consumers:</strong>
+                <br/><span class="text-slate-600">• <em>Normal Goods:</em> Income ↑ ⇒ Demand ↑ (<span class="font-mono text-xs">D →</span>).</span>
+                <br/><span class="text-slate-600">• <em>Inferior Goods:</em> Income ↑ ⇒ Demand ↓ (<span class="font-mono text-xs">D ←</span>).</span>
+              </li>
+              <li>
+                <strong class="text-blue-700 font-extrabold">B — Buyers (Number of):</strong> Population growth, demographics, or expanding market access (<span class="font-mono text-xs">D →</span>).
+              </li>
+              <li>
+                <strong class="text-blue-700 font-extrabold">E — Expectations (Future):</strong> Anticipating higher future prices or shortages boosts buying today (<span class="font-mono text-xs">D →</span>).
+              </li>
+              <li>
+                <strong class="text-blue-700 font-extrabold">S — Subsidies / Taxes on Consumers:</strong> Buyer rebates or tax credits stimulate demand (<span class="font-mono text-xs">D →</span>).
+              </li>
+            </ul>
+          </div>
+
+          <!-- Supply Shifters: ROTTEN -->
+          <div class="bg-emerald-50/60 rounded-2xl p-5 border border-emerald-100 space-y-3">
+            <div class="flex items-center justify-between border-b border-emerald-200/70 pb-2.5">
+              <h4 class="text-base font-extrabold text-emerald-950">Supply Shifters: <span class="text-emerald-600">ROTTEN</span></h4>
+              <span class="text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-emerald-600 text-white">Curve S</span>
+            </div>
+            <ul class="space-y-2.5 text-xs sm:text-sm text-slate-700">
+              <li>
+                <strong class="text-emerald-700 font-extrabold">R — Resource / Input Costs:</strong> Changes in wages, raw materials, components, or energy prices (<span class="font-mono text-xs">S ←</span> when costs rise).
+              </li>
+              <li>
+                <strong class="text-emerald-700 font-extrabold">O — Other Goods (Prices of):</strong> Higher profitability in producing an alternative good diverts resources (<span class="font-mono text-xs">S ←</span>).
+              </li>
+              <li>
+                <strong class="text-emerald-700 font-extrabold">T — Technology &amp; Productivity:</strong> Better machinery, software, or automation lowers unit costs (<span class="font-mono text-xs">S →</span>).
+              </li>
+              <li>
+                <strong class="text-emerald-700 font-extrabold">T — Taxes &amp; Subsidies on Producers:</strong>
+                <br/><span class="text-slate-600">• <em>Excise Taxes / Regulations:</em> Raise costs ⇒ Supply ↓ (<span class="font-mono text-xs">S ←</span>).</span>
+                <br/><span class="text-slate-600">• <em>Producer Subsidies:</em> Lower costs ⇒ Supply ↑ (<span class="font-mono text-xs">S →</span>).</span>
+              </li>
+              <li>
+                <strong class="text-emerald-700 font-extrabold">E — Expectations (Producer):</strong> Expecting higher prices soon may cause sellers to hold back inventory today (<span class="font-mono text-xs">S ←</span>).
+              </li>
+              <li>
+                <strong class="text-emerald-700 font-extrabold">N — Number of Sellers &amp; Nature:</strong> New firms entering expands supply (<span class="font-mono text-xs">S →</span>); droughts, freezes, or supply-chain disruptions contract supply (<span class="font-mono text-xs">S ←</span>).
+              </li>
+            </ul>
+          </div>
+
+          <!-- Footer Summary Bar -->
+          <div class="md:col-span-2 bg-slate-100 rounded-2xl p-4 border border-slate-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+            <div class="text-xs text-slate-700 space-y-0.5">
+              <div class="font-extrabold text-slate-900 uppercase tracking-wider">Quick Equilibrium Rules</div>
+              <div>
+                <strong>D →:</strong> P↑, Q↑ &nbsp;•&nbsp;
+                <strong>D ←:</strong> P↓, Q↓ &nbsp;•&nbsp;
+                <strong>S →:</strong> P↓, Q↑ &nbsp;•&nbsp;
+                <strong>S ←:</strong> P↑, Q↓ &nbsp;•&nbsp;
+                <strong>Double Shifts:</strong> One variable changes clearly; the other is indeterminate unless shift magnitudes are known.
+              </div>
+            </div>
+            <button type="button" onclick="toggleDeterminantsModal(false)" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold transition shrink-0 cursor-pointer">
+              Back to Explorer
+            </button>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Interactive Graph & Drag Engine Script -->
+  <script>
+    /**
+     * ============================================================================
+     * 1. STATE & GRAPH GEOMETRY CONSTANTS
+     * ============================================================================
+     */
+    const state = {
+      demandShift: 0, // integer in [-2, -1, 0, 1, 2]
+      supplyShift: 0  // integer in [-2, -1, 0, 1, 2]
+    };
+
+    const dragState = {
+      activeCurve: null, // 'demand' | 'supply' | null
+      startSvgX: 0,
+      initialUnits: 0,
+      currentRawUnits: 0
+    };
+
+    const GRAPH = {
+      E1_X: 315,
+      E1_Y: 215,
+      SHIFT_PX: 58, // Horizontal SVG pixels per shift unit (-2 to +2)
+      MIN_X: 112,
+      MAX_X: 520,
+      MIN_Y: 50,
+      MAX_Y: 380
+    };
+
+    /**
+     * Draw crisp academic coordinate grid inside SVG
+     */
+    function buildCoordinateGrid() {
+      const grid = document.getElementById('svg-grid');
+      let lines = '';
+      for (let x = 135; x <= 515; x += 60) {
+        lines += `<line x1="${x}" y1="45" x2="${x}" y2="390" />`;
+      }
+      for (let y = 75; y <= 345; y += 55) {
+        lines += `<line x1="82" y1="${y}" x2="548" y2="${y}" />`;
+      }
+      grid.innerHTML = lines;
+    }
+
+    /**
+     * Geometry for Demand curve: y = x - 100 - dx
+     */
+    function getDemandEndpoints(dx) {
+      const c = -100 - dx;
+      const x1 = Math.max(GRAPH.MIN_X, GRAPH.MIN_Y - c);
+      const y1 = x1 + c;
+      const x2 = Math.min(GRAPH.MAX_X, GRAPH.MAX_Y - c);
+      const y2 = x2 + c;
+      return { x1, y1, x2, y2 };
+    }
+
+    /**
+     * Geometry for Supply curve: y = -x + 530 + sx
+     */
+    function getSupplyEndpoints(sx) {
+      const c = 530 + sx;
+      const x1 = Math.max(GRAPH.MIN_X, c - GRAPH.MAX_Y);
+      const y1 = -x1 + c;
+      const x2 = Math.min(GRAPH.MAX_X, c - GRAPH.MIN_Y);
+      const y2 = -x2 + c;
+      return { x1, y1, x2, y2 };
+    }
+
+    /**
+     * Converts client pointer X coordinate to SVG 600-wide viewBox units
+     */
+    function clientToSvgX(clientX) {
+      const svg = document.getElementById('econ-svg');
+      const rect = svg.getBoundingClientRect();
+      if (!rect.width) return 0;
+      return ((clientX - rect.left) / rect.width) * 600;
+    }
+
+    /**
+     * ============================================================================
+     * 2. CORE SVG RENDER ENGINE (Supports both continuous drag & snapped steps)
+     * ============================================================================
+     */
+    function renderGraph(dUnits, sUnits) {
+      const dx = dUnits * GRAPH.SHIFT_PX;
+      const sx = sUnits * GRAPH.SHIFT_PX;
+
+      // Intersection of y = x - 100 - dx and y = -x + 530 + sx
+      const e2X = GRAPH.E1_X + (dx + sx) / 2;
+      const e2Y = GRAPH.E1_Y + (sx - dx) / 2;
+
+      const demandMoved = Math.abs(dUnits) > 0.04;
+      const supplyMoved = Math.abs(sUnits) > 0.04;
+
+      // --- 1. Update Demand Curve (D), Hit Target, Handle & Shift Arrow ---
+      const dPts = getDemandEndpoints(dx);
+      const curveD2 = document.getElementById('curve-d2');
+      const hitD2 = document.getElementById('hit-d2');
+      const labelD2 = document.getElementById('label-d2');
+      const arrowD = document.getElementById('arrow-d-shift');
+
+      [curveD2, hitD2].forEach(el => {
+        el.setAttribute('x1', dPts.x1);
+        el.setAttribute('y1', dPts.y1);
+        el.setAttribute('x2', dPts.x2);
+        el.setAttribute('y2', dPts.y2);
+      });
+
+      // Position Demand grab handle along y = 105 (x = 205 + dx)
+      const handleDY = 105;
+      const handleDX = Math.max(115, Math.min(505, 205 + dx));
+      document.getElementById('handle-d-pulse').setAttribute('cx', handleDX);
+      document.getElementById('handle-d-pulse').setAttribute('cy', handleDY);
+      document.getElementById('handle-d-bg').setAttribute('cx', handleDX);
+      document.getElementById('handle-d-bg').setAttribute('cy', handleDY);
+      document.getElementById('handle-d-icon').setAttribute('x', handleDX);
+      document.getElementById('handle-d-icon').setAttribute('y', handleDY + 4);
+
+      if (demandMoved) {
+        labelD2.setAttribute('x', dPts.x2 + 6);
+        labelD2.setAttribute('y', Math.min(dPts.y2 + 4, 386));
+        labelD2.setAttribute('opacity', '1');
+
+        const arrowY = 148;
+        const xStart = arrowY + 100;
+        const xEnd = xStart + dx;
+        if (Math.abs(dx) > 16) {
+          const pad = dx > 0 ? 7 : -7;
+          arrowD.setAttribute('x1', xStart + pad);
+          arrowD.setAttribute('y1', arrowY);
+          arrowD.setAttribute('x2', xEnd - pad);
+          arrowD.setAttribute('y2', arrowY);
+          arrowD.setAttribute('opacity', '1');
+        } else {
+          arrowD.setAttribute('opacity', '0');
+        }
+      } else {
+        labelD2.setAttribute('opacity', '0');
+        arrowD.setAttribute('opacity', '0');
+      }
+
+      // --- 2. Update Supply Curve (S), Hit Target, Handle & Shift Arrow ---
+      const sPts = getSupplyEndpoints(sx);
+      const curveS2 = document.getElementById('curve-s2');
+      const hitS2 = document.getElementById('hit-s2');
+      const labelS2 = document.getElementById('label-s2');
+      const arrowS = document.getElementById('arrow-s-shift');
+
+      [curveS2, hitS2].forEach(el => {
+        el.setAttribute('x1', sPts.x1);
+        el.setAttribute('y1', sPts.y1);
+        el.setAttribute('x2', sPts.x2);
+        el.setAttribute('y2', sPts.y2);
+      });
+
+      // Position Supply grab handle along y = 105 (x = 425 + sx)
+      const handleSY = 105;
+      const handleSX = Math.max(115, Math.min(505, 425 + sx));
+      document.getElementById('handle-s-pulse').setAttribute('cx', handleSX);
+      document.getElementById('handle-s-pulse').setAttribute('cy', handleSY);
+      document.getElementById('handle-s-bg').setAttribute('cx', handleSX);
+      document.getElementById('handle-s-bg').setAttribute('cy', handleSY);
+      document.getElementById('handle-s-icon').setAttribute('x', handleSX);
+      document.getElementById('handle-s-icon').setAttribute('y', handleSY + 4);
+
+      if (supplyMoved) {
+        labelS2.setAttribute('x', sPts.x2 + 6);
+        labelS2.setAttribute('y', Math.max(sPts.y2, 46));
+        labelS2.setAttribute('opacity', '1');
+
+        const arrowY = 148;
+        const xStart = 530 - arrowY;
+        const xEnd = xStart + sx;
+        if (Math.abs(sx) > 16) {
+          const pad = sx > 0 ? 7 : -7;
+          arrowS.setAttribute('x1', xStart + pad);
+          arrowS.setAttribute('y1', arrowY);
+          arrowS.setAttribute('x2', xEnd - pad);
+          arrowS.setAttribute('y2', arrowY);
+          arrowS.setAttribute('opacity', '1');
+        } else {
+          arrowS.setAttribute('opacity', '0');
+        }
+      } else {
+        labelS2.setAttribute('opacity', '0');
+        arrowS.setAttribute('opacity', '0');
+      }
+
+      // --- 3. Update New Equilibrium Point E2 & Axis Delta Badges (P2, Q2) ---
+      const e2Guides = document.getElementById('svg-e2-guides');
+      const groupE2 = document.getElementById('group-e2');
+
+      if (demandMoved || supplyMoved) {
+        e2Guides.setAttribute('opacity', '1');
+        groupE2.setAttribute('opacity', '1');
+
+        const guideP2 = document.getElementById('guide-p2');
+        const guideQ2 = document.getElementById('guide-q2');
+        guideP2.setAttribute('x2', e2X);
+        guideP2.setAttribute('y1', e2Y);
+        guideP2.setAttribute('y2', e2Y);
+
+        guideQ2.setAttribute('x1', e2X);
+        guideQ2.setAttribute('x2', e2X);
+        guideQ2.setAttribute('y1', e2Y);
+
+        // Price Axis Badge
+        const pUnchanged = Math.abs(e2Y - GRAPH.E1_Y) < 2;
+        const pIncreased = e2Y < GRAPH.E1_Y - 2;
+        const badgeP2 = document.getElementById('badge-p2');
+        const labelP2 = document.getElementById('label-p2');
+        const pBadgeX = pUnchanged ? 2 : 26;
+        badgeP2.setAttribute('x', pBadgeX);
+        badgeP2.setAttribute('y', e2Y - 11);
+        badgeP2.setAttribute('width', pUnchanged ? '48' : '46');
+        labelP2.setAttribute('x', pBadgeX + (pUnchanged ? 24 : 23));
+        labelP2.setAttribute('y', e2Y + 4);
+        labelP2.textContent = pUnchanged ? 'P₂=P₁' : (pIncreased ? 'P₂ ↑' : 'P₂ ↓');
+
+        // Quantity Axis Badge
+        const qUnchanged = Math.abs(e2X - GRAPH.E1_X) < 2;
+        const qIncreased = e2X > GRAPH.E1_X + 2;
+        const badgeQ2 = document.getElementById('badge-q2');
+        const labelQ2 = document.getElementById('label-q2');
+        const qBadgeY = qUnchanged ? 418 : 397;
+        badgeQ2.setAttribute('x', qUnchanged ? e2X - 24 : e2X - 23);
+        badgeQ2.setAttribute('y', qBadgeY);
+        badgeQ2.setAttribute('width', qUnchanged ? '48' : '46');
+        labelQ2.setAttribute('x', e2X);
+        labelQ2.setAttribute('y', qBadgeY + 15);
+        labelQ2.textContent = qUnchanged ? 'Q₂=Q₁' : (qIncreased ? 'Q₂ →' : 'Q₂ ←');
+
+        // Equilibrium Dot E2
+        document.getElementById('point-e2').setAttribute('cx', e2X);
+        document.getElementById('point-e2').setAttribute('cy', e2Y);
+        document.getElementById('bg-text-e2').setAttribute('x', e2X - 14);
+        document.getElementById('bg-text-e2').setAttribute('y', e2Y - 33);
+        document.getElementById('text-e2').setAttribute('x', e2X);
+        document.getElementById('text-e2').setAttribute('y', e2Y - 19);
+      } else {
+        e2Guides.setAttribute('opacity', '0');
+        groupE2.setAttribute('opacity', '0');
+      }
+
+      // Update live readouts using rounded integer step values
+      updateReadoutsAndAnalysis(Math.round(dUnits) || 0, Math.round(sUnits) || 0);
+    }
+
+    /**
+     * Toggle CSS transitions on SVG elements (disabled during live drag, enabled on release/preset)
+     */
+    function setSvgTransitions(enabled) {
+      const ids = [
+        'curve-d2', 'label-d2', 'arrow-d-shift', 'handle-demand',
+        'curve-s2', 'label-s2', 'arrow-s-shift', 'handle-supply',
+        'svg-e2-guides', 'group-e2'
+      ];
+      ids.forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.classList.toggle('no-transition', !enabled);
+      });
+    }
+
+    /**
+     * ============================================================================
+     * 3. DIRECT POINTER DRAG-AND-DROP + KEYBOARD ACCESSIBILITY
+     * ============================================================================
+     */
+    function initCurveDragHandlers() {
+      const demandGroup = document.getElementById('drag-group-demand');
+      const supplyGroup = document.getElementById('drag-group-supply');
+      const statusPill = document.getElementById('drag-status-pill');
+
+      function beginDrag(curve, event) {
+        event.preventDefault();
+        dragState.activeCurve = curve;
+        dragState.startSvgX = clientToSvgX(event.clientX);
+        dragState.initialUnits = curve === 'demand' ? state.demandShift : state.supplyShift;
+        dragState.currentRawUnits = dragState.initialUnits;
+
+        setSvgTransitions(false);
+
+        const groupEl = curve === 'demand' ? demandGroup : supplyGroup;
+        groupEl.classList.add('is-dragging');
+        if (groupEl.setPointerCapture && event.pointerId !== undefined) {
+          try { groupEl.setPointerCapture(event.pointerId); } catch (_) {}
+        }
+
+        statusPill.textContent = curve === 'demand' ? 'Dragging Demand (D)...' : 'Dragging Supply (S)...';
+        statusPill.className = curve === 'demand'
+          ? 'hidden sm:inline-block font-mono text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-blue-600 text-white shrink-0'
+          : 'hidden sm:inline-block font-mono text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-emerald-600 text-white shrink-0';
+      }
+
+      function moveDrag(event) {
+        if (!dragState.activeCurve) return;
+        event.preventDefault();
+
+        const currentX = clientToSvgX(event.clientX);
+        const deltaUnits = (currentX - dragState.startSvgX) / GRAPH.SHIFT_PX;
+        const clamped = Math.max(-2, Math.min(2, dragState.initialUnits + deltaUnits));
+        dragState.currentRawUnits = clamped;
+
+        const dVal = dragState.activeCurve === 'demand' ? clamped : state.demandShift;
+        const sVal = dragState.activeCurve === 'supply' ? clamped : state.supplyShift;
+        renderGraph(dVal, sVal);
+      }
+
+      function finishDrag() {
+        if (!dragState.activeCurve) return;
+
+        const curve = dragState.activeCurve;
+        const snapped = Math.max(-2, Math.min(2, Math.round(dragState.currentRawUnits) || 0));
+
+        setSvgTransitions(true);
+
+        const groupEl = curve === 'demand' ? demandGroup : supplyGroup;
+        groupEl.classList.remove('is-dragging');
+        dragState.activeCurve = null;
+
+        statusPill.textContent = 'Ready to Drag';
+        statusPill.className = 'hidden sm:inline-block font-mono text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-white text-slate-600 border border-slate-200 shrink-0';
+
+        if (curve === 'demand') {
+          state.demandShift = snapped;
+        } else {
+          state.supplyShift = snapped;
+        }
+        syncControlsToState();
+      }
+
+      demandGroup.addEventListener('pointerdown', (e) => beginDrag('demand', e));
+      supplyGroup.addEventListener('pointerdown', (e) => beginDrag('supply', e));
+      window.addEventListener('pointermove', moveDrag, { passive: false });
+      window.addEventListener('pointerup', finishDrag);
+      window.addEventListener('pointercancel', finishDrag);
+
+      // Keyboard Left/Right arrow accessibility on focused curve handles
+      [demandGroup, supplyGroup].forEach(group => {
+        group.addEventListener('keydown', (e) => {
+          if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+          e.preventDefault();
+          const step = e.key === 'ArrowRight' ? 1 : -1;
+          const curve = group.getAttribute('data-curve');
+          stepShift(curve, step);
+        });
+      });
+    }
+
+    /**
+     * ============================================================================
+     * 4. SYNCHRONIZED SLIDERS, STEP BUTTONS & PRESETS
+     * ============================================================================
+     */
+    function syncControlsToState() {
+      const sliderD = document.getElementById('slider-demand');
+      const sliderS = document.getElementById('slider-supply');
+      sliderD.value = state.demandShift;
+      sliderS.value = state.supplyShift;
+
+      document.getElementById('drag-group-demand').setAttribute('aria-valuenow', state.demandShift);
+      document.getElementById('drag-group-supply').setAttribute('aria-valuenow', state.supplyShift);
+
+      const stepLabels = {
+        '-2': '−2 (Large Left)',
+        '-1': '−1 (Shift Left)',
+        '0': '0 (Baseline)',
+        '1': '+1 (Shift Right)',
+        '2': '+2 (Large Right)'
+      };
+      document.getElementById('badge-demand-step').textContent = stepLabels[String(state.demandShift)];
+      document.getElementById('badge-supply-step').textContent = stepLabels[String(state.supplyShift)];
+
+      renderGraph(state.demandShift, state.supplyShift);
+    }
+
+    function onSliderInput() {
+      setSvgTransitions(true);
+      state.demandShift = Number(document.getElementById('slider-demand').value);
+      state.supplyShift = Number(document.getElementById('slider-supply').value);
+      syncControlsToState();
+    }
+
+    function stepShift(curve, delta) {
+      setSvgTransitions(true);
+      if (curve === 'demand') {
+        state.demandShift = Math.max(-2, Math.min(2, state.demandShift + delta));
+      } else {
+        state.supplyShift = Math.max(-2, Math.min(2, state.supplyShift + delta));
+      }
+      syncControlsToState();
+    }
+
+    function applyPreset(d, s) {
+      setSvgTransitions(true);
+      state.demandShift = d;
+      state.supplyShift = s;
+      syncControlsToState();
+    }
+
+    function resetExplorer() {
+      applyPreset(0, 0);
+    }
+
+    /**
+     * ============================================================================
+     * 5. LIVE ECONOMIC MECHANISM & READOUT UPDATER
+     * ============================================================================
+     */
+    function updateReadoutsAndAnalysis(d, s) {
+      const rDemand = document.getElementById('readout-demand');
+      const rSupply = document.getElementById('readout-supply');
+      const rPrice = document.getElementById('readout-price');
+      const rQty = document.getElementById('readout-qty');
+
+      // Demand Readout
+      if (d > 0) {
+        rDemand.textContent = `Shifted Right (+${d})`;
+        rDemand.className = 'text-xs sm:text-sm font-extrabold text-blue-700 mt-0.5 block';
+      } else if (d < 0) {
+        rDemand.textContent = `Shifted Left (${d})`;
+        rDemand.className = 'text-xs sm:text-sm font-extrabold text-blue-700 mt-0.5 block';
+      } else {
+        rDemand.textContent = 'No Shift (D₁)';
+        rDemand.className = 'text-xs sm:text-sm font-extrabold text-slate-800 mt-0.5 block';
+      }
+
+      // Supply Readout
+      if (s > 0) {
+        rSupply.textContent = `Shifted Right (+${s})`;
+        rSupply.className = 'text-xs sm:text-sm font-extrabold text-emerald-700 mt-0.5 block';
+      } else if (s < 0) {
+        rSupply.textContent = `Shifted Left (${s})`;
+        rSupply.className = 'text-xs sm:text-sm font-extrabold text-emerald-700 mt-0.5 block';
+      } else {
+        rSupply.textContent = 'No Shift (S₁)';
+        rSupply.className = 'text-xs sm:text-sm font-extrabold text-slate-800 mt-0.5 block';
+      }
+
+      // Net Price & Quantity Effects
+      const netP = d - s;
+      const netQ = d + s;
+
+      if (netP > 0) {
+        rPrice.textContent = '↑ Increases (P₂ > P₁)';
+        rPrice.className = 'text-xs sm:text-sm font-extrabold text-emerald-600 mt-0.5 block';
+      } else if (netP < 0) {
+        rPrice.textContent = '↓ Decreases (P₂ < P₁)';
+        rPrice.className = 'text-xs sm:text-sm font-extrabold text-rose-600 mt-0.5 block';
+      } else {
+        rPrice.textContent = d === 0 && s === 0 ? '— Unchanged' : '— Net Unchanged (P₂=P₁)';
+        rPrice.className = 'text-xs sm:text-sm font-extrabold text-slate-700 mt-0.5 block';
+      }
+
+      if (netQ > 0) {
+        rQty.textContent = '↑ Increases (Q₂ > Q₁)';
+        rQty.className = 'text-xs sm:text-sm font-extrabold text-emerald-600 mt-0.5 block';
+      } else if (netQ < 0) {
+        rQty.textContent = '↓ Decreases (Q₂ < Q₁)';
+        rQty.className = 'text-xs sm:text-sm font-extrabold text-rose-600 mt-0.5 block';
+      } else {
+        rQty.textContent = d === 0 && s === 0 ? '— Unchanged' : '— Net Unchanged (Q₂=Q₁)';
+        rQty.className = 'text-xs sm:text-sm font-extrabold text-slate-700 mt-0.5 block';
+      }
+
+      // Update Live Market Mechanism Narrative Card
+      const condPill = document.getElementById('mechanism-condition-pill');
+      const titleEl = document.getElementById('analysis-title');
+      const bodyEl = document.getElementById('analysis-body');
+      const exBox = document.getElementById('analysis-example-box');
+      const exText = document.getElementById('analysis-example-text');
+
+      if (d === 0 && s === 0) {
+        condPill.textContent = 'Market Clearing (Qd = Qs)';
+        condPill.className = 'px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-white/10 text-slate-200';
+        titleEl.textContent = 'Initial Equilibrium at E₁ (P₁, Q₁)';
+        bodyEl.innerHTML = 'At price <strong class="text-white">P₁</strong>, quantity demanded equals quantity supplied (<strong class="text-white">Q₁</strong>). Drag either curve on the graph or move the sliders to observe how a shortage or surplus moves the market to <strong class="text-white">E₂</strong>.';
+        exBox.classList.add('hidden');
+        return;
+      }
+
+      exBox.classList.remove('hidden');
+
+      // Single-Curve Shift Explanations
+      if (d > 0 && s === 0) {
+        condPill.textContent = 'Shortage at P₁ (Qd > Qs)';
+        condPill.className = 'px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30';
+        titleEl.textContent = 'Demand Increases → Price Rises & Quantity Rises';
+        bodyEl.innerHTML = 'Shifting Demand right (<strong class="text-blue-300">D₁ → D₂</strong>) creates an immediate <strong class="text-amber-300">shortage</strong> at the old price P₁. Buyers bid prices upward, encouraging producers to expand output along S₁ until reaching <strong class="text-white">E₂ (P₂ ↑, Q₂ ↑)</strong>.';
+        exText.textContent = 'Rising consumer income (for a normal good), a viral product trend, or a price hike for a substitute good.';
+      } else if (d < 0 && s === 0) {
+        condPill.textContent = 'Surplus at P₁ (Qs > Qd)';
+        condPill.className = 'px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-sky-500/20 text-sky-300 border border-sky-400/30';
+        titleEl.textContent = 'Demand Decreases → Price Falls & Quantity Falls';
+        bodyEl.innerHTML = 'Shifting Demand left (<strong class="text-blue-300">D₁ → D₂</strong>) leaves sellers with an unsold <strong class="text-sky-300">surplus</strong> at P₁. Firms lower prices to clear inventory, moving down along S₁ to a lower equilibrium <strong class="text-white">E₂ (P₂ ↓, Q₂ ↓)</strong>.';
+        exText.textContent = 'A drop in consumer preferences, falling population in a local market, or a price jump for a complement good.';
+      } else if (s > 0 && d === 0) {
+        condPill.textContent = 'Surplus at P₁ (Qs > Qd)';
+        condPill.className = 'px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-sky-500/20 text-sky-300 border border-sky-400/30';
+        titleEl.textContent = 'Supply Increases → Price Falls & Quantity Rises';
+        bodyEl.innerHTML = 'Shifting Supply right (<strong class="text-emerald-300">S₁ → S₂</strong>) creates a <strong class="text-sky-300">surplus</strong> at the initial price P₁. Competition pushes prices downward, inducing buyers to purchase more along D₁ until reaching <strong class="text-white">E₂ (P₂ ↓, Q₂ ↑)</strong>.';
+        exText.textContent = 'Lower raw-material costs, a breakthrough in automation technology, or new firms entering the industry.';
+      } else if (s < 0 && d === 0) {
+        condPill.textContent = 'Shortage at P₁ (Qd > Qs)';
+        condPill.className = 'px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-amber-500/20 text-amber-300 border border-amber-400/30';
+        titleEl.textContent = 'Supply Decreases → Price Rises & Quantity Falls';
+        bodyEl.innerHTML = 'Shifting Supply left (<strong class="text-emerald-300">S₁ → S₂</strong>) restricts output and causes a <strong class="text-amber-300">shortage</strong> at P₁. Prices are bid higher, rationing the smaller supply along D₁ to reach <strong class="text-white">E₂ (P₂ ↑, Q₂ ↓)</strong>.';
+        exText.textContent = 'Higher input/wage costs, a new per-unit producer tax, or severe weather damaging agricultural harvests.';
+      } else {
+        // Simultaneous Double-Shift Explanations
+        const sameDirection = Math.sign(d) === Math.sign(s);
+        condPill.textContent = 'Simultaneous Double Shift';
+        condPill.className = 'px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-indigo-500/25 text-indigo-200 border border-indigo-400/30';
+
+        if (sameDirection) {
+          const dirLabel = d > 0 ? 'Increase' : 'Decrease';
+          const qSymbol = d > 0 ? 'Q₂ ↑' : 'Q₂ ↓';
+          titleEl.textContent = `Both Curves ${dirLabel} → Quantity ${dirLabel}s (${qSymbol}), Price Indeterminate`;
+          bodyEl.innerHTML = `Both Demand and Supply move in the same direction, unambiguously pushing Equilibrium Quantity (${qSymbol}). Because Demand and Supply push Price in opposite directions, the net change in <strong class="text-white">Price is indeterminate</strong> without knowing exact shift magnitudes (try dragging one curve to ±2 vs ±1!).`;
+          exText.textContent = d > 0
+            ? 'Consumer popularity surges (D →) at the exact same time manufacturing technology improves (S →).'
+            : 'Consumer demand drops during a recession (D ←) while rising input costs force factories to cut production (S ←).';
+        } else {
+          const pLabel = d > 0 ? 'Increases (P₂ ↑)' : 'Decreases (P₂ ↓)';
+          titleEl.textContent = `Opposite Shifts → Price ${pLabel}, Quantity Indeterminate`;
+          bodyEl.innerHTML = `Demand and Supply move in opposite directions, reinforcing each other on Price (<strong class="text-white">${pLabel}</strong>). Because they pull Quantity in opposite directions, the net change in <strong class="text-white">Quantity is indeterminate</strong> unless shift sizes are compared.`;
+          exText.textContent = d > 0
+            ? 'More buyers enter the market (D →) while a supply-chain bottleneck simultaneously reduces production (S ←).'
+            : 'Consumers switch to a cheaper substitute (D ←) while producer subsidies expand industry output (S →).';
+        }
+      }
+    }
+
+    /**
+     * ============================================================================
+     * 6. MODAL CONTROLS & INITIALIZATION
+     * ============================================================================
+     */
+    function toggleDeterminantsModal(open) {
+      const modal = document.getElementById('determinants-modal');
+      modal.classList.toggle('hidden', !open);
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        toggleDeterminantsModal(false);
+      }
+    });
+
+    window.onload = function () {
+      buildCoordinateGrid();
+      initCurveDragHandlers();
+      syncControlsToState();
+    };
+  </script>
+</body>
+</html>
