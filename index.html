@@ -145,50 +145,15 @@
   </header>
 
   <!-- Main Two-Column Explorer Workspace -->
-  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-3">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
 
       <!-- LEFT COLUMN (7 Cols): Interactive SVG Supply & Demand Canvas -->
-      <section class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/90 shadow-xs p-4 sm:p-6 flex flex-col">
+      <section class="lg:col-span-7 bg-white rounded-2xl border border-slate-200/90 shadow-xs p-3 flex flex-col">
         
-        <!-- Card Top Bar & Legend -->
-        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
-          <div>
-            <h2 class="text-base sm:text-lg font-extrabold text-slate-900">Market Equilibrium Canvas</h2>
-            <p class="text-xs text-slate-500">Drag either curve horizontally or use the control panel</p>
-          </div>
-
-          <!-- Curve Legend -->
-          <div class="flex flex-wrap items-center gap-2 text-xs font-semibold">
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-slate-100 text-slate-600">
-              <span class="w-3.5 h-0.5 border-t-2 border-dashed border-slate-400 inline-block"></span>
-              Baseline ($S_1, D_1$)
-            </span>
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50 text-blue-700 border border-blue-100">
-              <span class="w-3.5 h-0.5 bg-[#2563eb] inline-block"></span>
-              Demand ($D$)
-            </span>
-            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700 border border-emerald-100">
-              <span class="w-3.5 h-0.5 bg-[#059669] inline-block"></span>
-              Supply ($S$)
-            </span>
-          </div>
-        </div>
-
-        <!-- Drag Hint & Live Interaction Status Pill -->
-        <div class="mt-3 px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200/80 flex items-center justify-between gap-2 text-xs text-slate-600">
-          <div class="flex items-center gap-2">
-            <span class="w-5 h-5 rounded-md bg-blue-600 text-white inline-flex items-center justify-center font-bold shrink-0">↔</span>
-            <span>Click or touch and drag <strong class="text-blue-700">Demand ($D$)</strong> or <strong class="text-emerald-700">Supply ($S$)</strong> left/right directly on the chart.</span>
-          </div>
-          <span id="drag-status-pill" class="hidden sm:inline-block font-mono text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-white text-slate-600 border border-slate-200 shrink-0">
-            Ready to Drag
-          </span>
-        </div>
-
         <!-- Responsive SVG Coordinate Plane -->
-        <div class="relative w-full my-3.5 bg-slate-50/50 rounded-2xl border border-slate-200/70 p-2 sm:p-3">
-          <svg id="econ-svg" viewBox="0 0 600 465" class="w-full h-auto max-h-[455px] select-none overflow-visible" role="img" aria-label="Interactive Supply and Demand Curve Graph">
+        <div class="relative w-full mb-2 bg-slate-50/50 rounded-2xl border border-slate-200/70 p-1 flex justify-center">
+          <svg id="econ-svg" viewBox="0 0 600 465" class="w-full h-auto max-h-[calc(100vh-190px)] select-none overflow-visible" role="img" aria-label="Interactive Supply and Demand Curve Graph">
             <defs>
               <!-- Axis Arrowhead -->
               <marker id="axis-arrow" viewBox="0 0 10 10" refX="7" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
@@ -310,43 +275,33 @@
         </div>
 
         <!-- Live Axis & Curve Delta Readout Strip -->
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 pt-1">
-          <div class="bg-blue-50/60 rounded-xl p-3 border border-blue-100">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-blue-800/70 block">Demand ($D$)</span>
-            <span id="readout-demand" class="text-xs sm:text-sm font-extrabold text-slate-800 mt-0.5 block">No Shift ($D_1$)</span>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div class="bg-blue-50/60 rounded-xl px-3 py-2 border border-blue-100">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-blue-800/70 block">Demand</span>
+            <span id="readout-demand" class="text-xs sm:text-sm font-extrabold text-slate-800 mt-0.5 block">No Shift (D₁)</span>
           </div>
-          <div class="bg-emerald-50/60 rounded-xl p-3 border border-emerald-100">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-800/70 block">Supply ($S$)</span>
-            <span id="readout-supply" class="text-xs sm:text-sm font-extrabold text-slate-800 mt-0.5 block">No Shift ($S_1$)</span>
+          <div class="bg-emerald-50/60 rounded-xl px-3 py-2 border border-emerald-100">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-800/70 block">Supply</span>
+            <span id="readout-supply" class="text-xs sm:text-sm font-extrabold text-slate-800 mt-0.5 block">No Shift (S₁)</span>
           </div>
-          <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/80">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">Equilibrium Price ($P$)</span>
+          <div class="bg-slate-50 rounded-xl px-3 py-2 border border-slate-200/80">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">Equilibrium Price</span>
             <span id="readout-price" class="text-xs sm:text-sm font-extrabold text-slate-700 mt-0.5 block">— Unchanged</span>
           </div>
-          <div class="bg-slate-50 rounded-xl p-3 border border-slate-200/80">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">Equilibrium Qty ($Q$)</span>
+          <div class="bg-slate-50 rounded-xl px-3 py-2 border border-slate-200/80">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block">Equilibrium Qty</span>
             <span id="readout-qty" class="text-xs sm:text-sm font-extrabold text-slate-700 mt-0.5 block">— Unchanged</span>
           </div>
         </div>
       </section>
 
       <!-- RIGHT COLUMN (5 Cols): Synchronized Sliders, Presets & Live Market Analysis -->
-      <section class="lg:col-span-5 flex flex-col gap-5">
+      <section class="lg:col-span-5 flex flex-col gap-3">
 
         <!-- Control Panel Card -->
-        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-5 sm:p-6 space-y-5">
-          <div class="flex items-center justify-between pb-3 border-b border-slate-100">
-            <div>
-              <h2 class="text-base font-extrabold text-slate-900">Curve Shift Controls</h2>
-              <p class="text-xs text-slate-500">Synchronized with graph drag handles</p>
-            </div>
-            <button type="button" onclick="resetExplorer()" class="px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 hover:bg-slate-200 text-slate-700 transition cursor-pointer">
-              Reset ($E_1$)
-            </button>
-          </div>
-
+        <div class="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-3 space-y-2.5">
           <!-- Demand Shift Control Box -->
-          <div class="bg-blue-50/60 rounded-2xl p-4 border border-blue-100 space-y-3">
+          <div class="bg-blue-50/60 rounded-2xl p-3 border border-blue-100 space-y-1.5">
             <div class="flex items-center justify-between gap-2">
               <label for="slider-demand" class="text-sm font-extrabold text-blue-950">Demand Shift</label>
               <span id="badge-demand-step" class="px-2.5 py-0.5 rounded-md bg-white text-blue-700 font-mono text-xs font-bold border border-blue-200/80">
@@ -355,11 +310,11 @@
             </div>
 
             <div class="flex items-center gap-3">
-              <button type="button" onclick="stepShift('demand', -1)" aria-label="Decrease Demand" class="w-9 h-9 rounded-xl bg-white hover:bg-blue-600 hover:text-white text-blue-700 border border-blue-200 font-extrabold text-base flex items-center justify-center shadow-2xs transition cursor-pointer shrink-0">
+              <button type="button" onclick="stepShift('demand', -1)" aria-label="Decrease Demand" class="w-8 h-8 rounded-xl bg-white hover:bg-blue-600 hover:text-white text-blue-700 border border-blue-200 font-extrabold text-base flex items-center justify-center shadow-2xs transition cursor-pointer shrink-0">
                 −
               </button>
               <input id="slider-demand" type="range" min="-2" max="2" step="1" value="0" oninput="onSliderInput()" class="w-full demand-slider cursor-pointer" />
-              <button type="button" onclick="stepShift('demand', 1)" aria-label="Increase Demand" class="w-9 h-9 rounded-xl bg-white hover:bg-blue-600 hover:text-white text-blue-700 border border-blue-200 font-extrabold text-base flex items-center justify-center shadow-2xs transition cursor-pointer shrink-0">
+              <button type="button" onclick="stepShift('demand', 1)" aria-label="Increase Demand" class="w-8 h-8 rounded-xl bg-white hover:bg-blue-600 hover:text-white text-blue-700 border border-blue-200 font-extrabold text-base flex items-center justify-center shadow-2xs transition cursor-pointer shrink-0">
                 +
               </button>
             </div>
@@ -374,7 +329,7 @@
           </div>
 
           <!-- Supply Shift Control Box -->
-          <div class="bg-emerald-50/60 rounded-2xl p-4 border border-emerald-100 space-y-3">
+          <div class="bg-emerald-50/60 rounded-2xl p-3 border border-emerald-100 space-y-1.5">
             <div class="flex items-center justify-between gap-2">
               <label for="slider-supply" class="text-sm font-extrabold text-emerald-950">Supply Shift</label>
               <span id="badge-supply-step" class="px-2.5 py-0.5 rounded-md bg-white text-emerald-700 font-mono text-xs font-bold border border-emerald-200/80">
@@ -383,11 +338,11 @@
             </div>
 
             <div class="flex items-center gap-3">
-              <button type="button" onclick="stepShift('supply', -1)" aria-label="Decrease Supply" class="w-9 h-9 rounded-xl bg-white hover:bg-emerald-600 hover:text-white text-emerald-700 border border-emerald-200 font-extrabold text-base flex items-center justify-center shadow-2xs transition cursor-pointer shrink-0">
+              <button type="button" onclick="stepShift('supply', -1)" aria-label="Decrease Supply" class="w-8 h-8 rounded-xl bg-white hover:bg-emerald-600 hover:text-white text-emerald-700 border border-emerald-200 font-extrabold text-base flex items-center justify-center shadow-2xs transition cursor-pointer shrink-0">
                 −
               </button>
               <input id="slider-supply" type="range" min="-2" max="2" step="1" value="0" oninput="onSliderInput()" class="w-full supply-slider cursor-pointer" />
-              <button type="button" onclick="stepShift('supply', 1)" aria-label="Increase Supply" class="w-9 h-9 rounded-xl bg-white hover:bg-emerald-600 hover:text-white text-emerald-700 border border-emerald-200 font-extrabold text-base flex items-center justify-center shadow-2xs transition cursor-pointer shrink-0">
+              <button type="button" onclick="stepShift('supply', 1)" aria-label="Increase Supply" class="w-8 h-8 rounded-xl bg-white hover:bg-emerald-600 hover:text-white text-emerald-700 border border-emerald-200 font-extrabold text-base flex items-center justify-center shadow-2xs transition cursor-pointer shrink-0">
                 +
               </button>
             </div>
@@ -402,30 +357,30 @@
           </div>
 
           <!-- Quick-Test Scenario Presets -->
-          <div class="space-y-2.5 pt-1">
+          <div class="space-y-1.5">
             <span class="text-xs font-extrabold uppercase tracking-wider text-slate-400 block">Quick-Test Presets</span>
-            <div class="grid grid-cols-2 gap-2">
-              <button type="button" onclick="applyPreset(1, 0)" class="p-2.5 rounded-xl border border-slate-200 hover:border-blue-400 bg-slate-50/70 hover:bg-blue-50/50 text-left transition cursor-pointer">
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <button type="button" onclick="applyPreset(1, 0)" class="px-2.5 py-1.5 rounded-xl border border-slate-200 hover:border-blue-400 bg-slate-50/70 hover:bg-blue-50/50 text-left transition cursor-pointer">
                 <div class="text-xs font-bold text-slate-900">Demand Increases</div>
-                <div class="text-[11px] font-mono text-blue-700 mt-0.5">D → Right &nbsp;|&nbsp; P↑, Q↑</div>
+                <div class="text-[11px] font-mono text-blue-700 mt-0.5">D → Right<br/>P↑, Q↑</div>
               </button>
 
-              <button type="button" onclick="applyPreset(-1, 0)" class="p-2.5 rounded-xl border border-slate-200 hover:border-blue-400 bg-slate-50/70 hover:bg-blue-50/50 text-left transition cursor-pointer">
+              <button type="button" onclick="applyPreset(-1, 0)" class="px-2.5 py-1.5 rounded-xl border border-slate-200 hover:border-blue-400 bg-slate-50/70 hover:bg-blue-50/50 text-left transition cursor-pointer">
                 <div class="text-xs font-bold text-slate-900">Demand Decreases</div>
-                <div class="text-[11px] font-mono text-blue-700 mt-0.5">D ← Left &nbsp;|&nbsp; P↓, Q↓</div>
+                <div class="text-[11px] font-mono text-blue-700 mt-0.5">D ← Left<br/>P↓, Q↓</div>
               </button>
 
-              <button type="button" onclick="applyPreset(0, 1)" class="p-2.5 rounded-xl border border-slate-200 hover:border-emerald-400 bg-slate-50/70 hover:bg-emerald-50/50 text-left transition cursor-pointer">
+              <button type="button" onclick="applyPreset(0, 1)" class="px-2.5 py-1.5 rounded-xl border border-slate-200 hover:border-emerald-400 bg-slate-50/70 hover:bg-emerald-50/50 text-left transition cursor-pointer">
                 <div class="text-xs font-bold text-slate-900">Supply Increases</div>
-                <div class="text-[11px] font-mono text-emerald-700 mt-0.5">S → Right &nbsp;|&nbsp; P↓, Q↑</div>
+                <div class="text-[11px] font-mono text-emerald-700 mt-0.5">S → Right<br/>P↓, Q↑</div>
               </button>
 
-              <button type="button" onclick="applyPreset(0, -1)" class="p-2.5 rounded-xl border border-slate-200 hover:border-emerald-400 bg-slate-50/70 hover:bg-emerald-50/50 text-left transition cursor-pointer">
+              <button type="button" onclick="applyPreset(0, -1)" class="px-2.5 py-1.5 rounded-xl border border-slate-200 hover:border-emerald-400 bg-slate-50/70 hover:bg-emerald-50/50 text-left transition cursor-pointer">
                 <div class="text-xs font-bold text-slate-900">Supply Decreases</div>
-                <div class="text-[11px] font-mono text-emerald-700 mt-0.5">S ← Left &nbsp;|&nbsp; P↑, Q↓</div>
+                <div class="text-[11px] font-mono text-emerald-700 mt-0.5">S ← Left<br/>P↑, Q↓</div>
               </button>
 
-              <button type="button" onclick="resetExplorer()" class="col-span-2 p-2.5 rounded-xl border border-slate-200 hover:border-slate-400 bg-white hover:bg-slate-100 flex items-center justify-between transition cursor-pointer">
+              <button type="button" onclick="resetExplorer()" class="col-span-2 sm:col-span-4 px-2.5 py-1.5 rounded-xl border border-slate-200 hover:border-slate-400 bg-white hover:bg-slate-100 flex items-center justify-between transition cursor-pointer">
                 <span class="text-xs font-bold text-slate-900">Reset Equilibrium</span>
                 <span class="text-[11px] font-mono text-slate-500">Return to E₁ (0, 0)</span>
               </button>
@@ -434,7 +389,7 @@
         </div>
 
         <!-- Live Market Mechanism Analysis Card -->
-        <div class="bg-slate-900 text-white rounded-2xl p-5 sm:p-6 shadow-sm space-y-3">
+        <div class="bg-slate-900 text-white rounded-2xl p-4 shadow-sm space-y-2">
           <div class="flex items-center justify-between gap-2">
             <span class="text-[11px] font-extrabold uppercase tracking-wider text-blue-300">Live Market Mechanism</span>
             <span id="mechanism-condition-pill" class="px-2.5 py-0.5 rounded-md text-[11px] font-bold bg-white/10 text-slate-200">
@@ -442,11 +397,11 @@
             </span>
           </div>
 
-          <h3 id="analysis-title" class="text-base font-extrabold text-white leading-snug">
+          <h3 id="analysis-title" class="text-sm font-extrabold text-white leading-snug">
             Initial Equilibrium at E₁ (P₁, Q₁)
           </h3>
 
-          <p id="analysis-body" class="text-xs sm:text-sm text-slate-300 leading-relaxed">
+          <p id="analysis-body" class="text-xs text-slate-300 leading-relaxed">
             At price <strong class="text-white">P₁</strong>, the quantity consumers want to buy equals the quantity producers want to sell (<strong class="text-white">Q₁</strong>). Drag either curve on the graph or move the sliders to observe how a shortage or surplus drives the market to a new equilibrium <strong class="text-white">E₂</strong>.
           </p>
 
@@ -852,8 +807,8 @@
           try { groupEl.setPointerCapture(event.pointerId); } catch (_) {}
         }
 
-        statusPill.textContent = curve === 'demand' ? 'Dragging Demand (D)...' : 'Dragging Supply (S)...';
-        statusPill.className = curve === 'demand'
+        if (statusPill) statusPill.textContent = curve === 'demand' ? 'Dragging Demand (D)...' : 'Dragging Supply (S)...';
+        if (statusPill) statusPill.className = curve === 'demand'
           ? 'hidden sm:inline-block font-mono text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-blue-600 text-white shrink-0'
           : 'hidden sm:inline-block font-mono text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-emerald-600 text-white shrink-0';
       }
@@ -884,8 +839,8 @@
         groupEl.classList.remove('is-dragging');
         dragState.activeCurve = null;
 
-        statusPill.textContent = 'Ready to Drag';
-        statusPill.className = 'hidden sm:inline-block font-mono text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-white text-slate-600 border border-slate-200 shrink-0';
+        if (statusPill) statusPill.textContent = 'Ready to Drag';
+        if (statusPill) statusPill.className = 'hidden sm:inline-block font-mono text-[11px] font-bold px-2.5 py-0.5 rounded-md bg-white text-slate-600 border border-slate-200 shrink-0';
 
         if (curve === 'demand') {
           state.demandShift = snapped;
